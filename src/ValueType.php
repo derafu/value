@@ -313,6 +313,7 @@ final readonly class ValueType
     /**
      * An array with string keys, empty or not. Numeric strings that PHP turns
      * into integer keys are not map keys; use array() or arrayOf() for them.
+     * An integer key is rejected with its path.
      *
      * @return self<array<string, mixed>>
      */
@@ -323,7 +324,7 @@ final readonly class ValueType
     }
 
     /**
-     * Validates every key, keeping the error name of the requested map type.
+     * Validates string keys, reporting the path of any integer key.
      *
      * @return array<string, mixed>
      */
@@ -336,7 +337,7 @@ final readonly class ValueType
         $result = [];
         foreach ($value as $key => $item) {
             if (!is_string($key)) {
-                throw self::mismatch($path, $expected, $value, $source);
+                throw self::mismatch(self::path($path, $key), 'string key', $key, $source);
             }
             $result[$key] = $item;
         }
@@ -345,19 +346,32 @@ final readonly class ValueType
     }
 
     /**
-     * An array that is a list, empty or not.
+     * An array that is a list, empty or not. A string key is rejected with its
+     * path; integer keys that are not 0, 1, 2... in order are rejected with the
+     * path of the array.
      *
      * @return self<list<mixed>>
      */
     public static function list(): self
     {
-        return new self('list', static function (mixed $value, string $path, ?string $source): array {
-            if (!is_array($value) || !array_is_list($value)) {
-                throw self::mismatch($path, 'list', $value, $source);
-            }
+        return new self('list', static fn (mixed $value, string $path, ?string $source): array
+            => self::parseList($value, $path, $source, 'list'));
+    }
 
-            return $value;
-        });
+    /**
+     * Validates integer keys, reporting the path of any string key, and then
+     * their order, reporting the path of the array.
+     *
+     * @return list<mixed>
+     */
+    private static function parseList(mixed $value, string $path, ?string $source, string $expected): array
+    {
+        $indexed = self::parseIndexed($value, $path, $source, $expected);
+        if (!array_is_list($indexed)) {
+            throw self::mismatch($path, $expected, $value, $source);
+        }
+
+        return $indexed;
     }
 
     /**
@@ -372,14 +386,12 @@ final readonly class ValueType
         return new self(
             'list<' . $item->name . '>',
             static function (mixed $value, string $path, ?string $source) use ($item): array {
-                if (!is_array($value) || !array_is_list($value)) {
-                    throw self::mismatch($path, 'list<' . $item->name . '>', $value, $source);
-                }
+                $list = self::parseList($value, $path, $source, 'list<' . $item->name . '>');
 
                 return array_map(
                     static fn (mixed $v, int $i): mixed => $item->parse($v, self::path($path, $i), $source),
-                    $value,
-                    array_keys($value)
+                    $list,
+                    array_keys($list)
                 );
             }
         );

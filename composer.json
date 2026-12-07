@@ -31,9 +31,9 @@
     "require-dev": {
         "ext-xdebug": "*",
         "friendsofphp/php-cs-fixer": "^3.95",
-        "phpstan/phpstan": "^2.3",
-        "phpunit/phpunit": "^13.4",
-        "nikic/php-parser": "^5.9",
+        "phpstan/phpstan": "^2.4",
+        "phpunit/phpunit": "^13.5",
+        "nikic/php-parser": "^5.10",
         "infection/infection": "^0.35.10"
     },
     "scripts": {
@@ -43,7 +43,7 @@
         "phpcs-fix": "vendor/bin/php-cs-fixer fix -v --config=php-cs-fixer.php",
         "phpcs": "vendor/bin/php-cs-fixer fix -v --dry-run --diff --config=php-cs-fixer.php",
         "phpstan": "vendor/bin/phpstan analyse --configuration=phpstan.neon --memory-limit=1G",
-        "phpstan-export": "vendor/bin/phpstan analyse --configuration=phpstan.neon --level 9 --generate-baseline"
+        "phpstan-export": "vendor/bin/phpstan analyse --configuration=phpstan.neon --level 10 --generate-baseline"
     },
     "minimum-stability": "dev",
     "prefer-stable": true,

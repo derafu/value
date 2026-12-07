@@ -91,16 +91,13 @@ final class ValueTypeTest extends TestCase
             'bool' => [ValueType::bool(), 0, 'bool'],
             'scalar' => [ValueType::scalar(), [], 'bool|float|int|string'],
             'array' => [ValueType::array(), 'a', 'array'],
-            'map with integer keys' => [ValueType::map(), [1 => 'a'], 'map'],
-            'typed map with integer keys' => [ValueType::mapOf(ValueType::string()), [1 => 'a'], 'map<string>'],
             'map with a string' => [ValueType::map(), 'a', 'map'],
-            'map with a list' => [ValueType::map(), ['a', 'b'], 'map'],
             'list with a string' => [ValueType::list(), 'a', 'list'],
-            'list with a map' => [ValueType::list(), ['a' => 1], 'list'],
+            'list with a gap' => [ValueType::list(), [0 => 'a', 2 => 'b'], 'list'],
+            'list out of order' => [ValueType::list(), [1 => 'b', 0 => 'a'], 'list'],
             'list of strings with a string' => [ValueType::listOf(ValueType::string()), 'a', 'list<string>'],
-            'list of strings with a map' => [ValueType::listOf(ValueType::string()), ['a' => 'b'], 'list<string>'],
+            'list of strings with a gap' => [ValueType::listOf(ValueType::string()), [1 => 'a'], 'list<string>'],
             'map of ints with a string' => [ValueType::mapOf(ValueType::int()), 'a', 'map<int>'],
-            'map of ints with a list' => [ValueType::mapOf(ValueType::int()), [1, 2], 'map<int>'],
             'array of ints with a string' => [ValueType::arrayOf(ValueType::int()), 'a', 'array<int>'],
             'one of' => [ValueType::oneOf(ValueType::bool(), ValueType::map()), 'a', 'bool|map'],
             'nullable' => [ValueType::string()->nullable(), 1, 'string'],
@@ -134,6 +131,64 @@ final class ValueTypeTest extends TestCase
                 'The value at "key" must be of type ' . $expected . ', ',
                 $e->getMessage()
             );
+        }
+    }
+
+    /**
+     * @return array<string, array{ValueType<mixed>, array<array-key, mixed>, string}>
+     */
+    public static function wrongKeyProvider(): array
+    {
+        return [
+            'map with an integer key' => [
+                ValueType::map(),
+                ['a' => 1, 3 => 2],
+                'The value at "key.3" must be of type string key, int given.',
+            ],
+            'map with a list' => [
+                ValueType::map(),
+                ['a', 'b'],
+                'The value at "key.0" must be of type string key, int given.',
+            ],
+            'typed map with an integer key' => [
+                ValueType::mapOf(ValueType::string()),
+                [1 => 'a'],
+                'The value at "key.1" must be of type string key, int given.',
+            ],
+            'list with a string key' => [
+                ValueType::list(),
+                ['a', 'x' => 'b'],
+                'The value at "key.x" must be of type int key, string given.',
+            ],
+            'list with a string key and a gap' => [
+                ValueType::list(),
+                [5 => 'a', 'x' => 'b'],
+                'The value at "key.x" must be of type int key, string given.',
+            ],
+            'list of strings with a string key' => [
+                ValueType::listOf(ValueType::string()),
+                ['x' => 'a'],
+                'The value at "key.x" must be of type int key, string given.',
+            ],
+        ];
+    }
+
+    /**
+     * A key of the wrong type is reported at its own path, as indexed() does;
+     * the order of the keys of a list is reported at the path of the list.
+     *
+     * @param ValueType<mixed> $type
+     * @param array<array-key, mixed> $value
+     */
+    #[Test]
+    #[DataProvider('wrongKeyProvider')]
+    public function shouldRejectAKeyOfTheWrongTypeAtItsPath(ValueType $type, array $value, string $message): void
+    {
+        try {
+            $type->parse($value, 'key');
+            $this->fail('The value should be rejected.');
+        } catch (TranslatableInvalidArgumentException $e) {
+            $this->assertSame($message, $e->getMessage());
         }
     }
 
